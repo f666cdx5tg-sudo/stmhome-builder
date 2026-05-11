@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>STM Builders App</title>
+    <style>
+        :root { --navy: #001f3f; --silver: #C0C0C0; --steel: #4682B4; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--navy); color: white; padding: 15px; margin: 0; }
+        .card { background: #111; padding: 15px; border-radius: 12px; margin-bottom: 12px; border: 1px solid var(--steel); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        h1 { color: var(--silver); text-align: center; font-size: 1.4rem; margin-bottom: 5px; }
+        .trade-label { font-weight: bold; text-transform: uppercase; color: var(--steel); display: block; margin-bottom: 8px; }
+        .btn-row { display: flex; gap: 10px; }
+        .btn { flex: 1; padding: 18px; border: none; border-radius: 8px; font-weight: bold; color: white; cursor: pointer; font-size: 1rem; }
+        .pass { background: #28a745; opacity: 0.8; }
+        .fail { background: #dc3545; opacity: 0.8; }
+        canvas { background: white; width: 100%; height: 140px; border-radius: 8px; margin-top: 10px; touch-action: none; }
+        .submit-btn { width: 100%; padding: 20px; background: var(--steel); color: white; border: none; border-radius: 10px; font-weight: bold; font-size: 1.1rem; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <h1>STM BUILDERS INC.</h1>
+    <p style="text-align:center; font-size: 0.8rem; margin-top:0;">FIELD MONITOR | PRO VERSION</p>
+    
+    <div id="check-list"></div>
+
+    <div class="card">
+        <span class="trade-label">Subcontractor Sign-Off</span>
+        <canvas id="sig-pad"></canvas>
+        <button onclick="clearPad()" style="background:none; color:var(--silver); border:1px solid var(--silver); margin-top:10px; padding:5px; border-radius:4px;">Clear Signature</button>
+    </div>
+
+    <button class="submit-btn" onclick="saveReport()">SEND EOD REPORT</button>
+
+    <script>
+        // List of all the items you want to check
+        const items = ["Plumbing", "Electrical", "Carpentry/Rough", "HVAC", "Appliances", "Roof/Windows", "Concrete"];
+        const list = document.getElementById('check-list');
+
+        items.forEach(item => {
+            list.innerHTML += `
+                <div class="card">
+                    <span class="trade-label">${item}</span>
+                    <div class="btn-row">
+                        <button class="btn pass" onclick="selectStatus(this, 'pass')">PASS</button>
+                        <button class="btn fail" onclick="selectStatus(this, 'fail')">FAIL</button>
+                    </div>
+                </div>`;
+        });
+
+        function selectStatus(btn, type) {
+            const row = btn.parentElement;
+            row.querySelectorAll('.btn').forEach(b => b.style.opacity = '0.2');
+            btn.style.opacity = '1';
+            if(type === 'fail') btn.style.boxShadow = "0 0 15px #dc3545";
+            else btn.style.boxShadow = "none";
+        }
+
+        const canvas = document.getElementById('sig-pad');
+        const ctx = canvas.getContext('2d');
+        let drawing = false;
+
+        const getPos = (e) => {
+            const r = canvas.getBoundingClientRect();
+            const t = e.touches ? e.touches[0] : e;
+            return [t.clientX - r.left, t.clientY - r.top];
+        };
+
+        canvas.addEventListener('touchstart', (e) => { drawing = true; ctx.beginPath(); const [x,y] = getPos(e); ctx.moveTo(x,y); e.preventDefault(); });
+        canvas.addEventListener('touchmove', (e) => { if(!drawing) return; const [x,y] = getPos(e); ctx.lineTo(x,y); ctx.stroke(); e.preventDefault(); });
+        canvas.addEventListener('touchend', () => drawing = false);
+
+        function clearPad() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+        function saveReport() { alert("Daily Report Generated for STM Builders. High-contrast report saved!"); }
+    </script>
+</body>
+</html>
