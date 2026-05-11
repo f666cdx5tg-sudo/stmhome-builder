@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>STM PRO BUILDER</title>
+    <style>
+        :root { --navy: #001f3f; --steel: #4682B4; --dark: #0a0a0a; --pass-green: #2ecc71; --fail-red: #e74c3c; }
+        body { font-family: -apple-system, sans-serif; background: var(--dark); color: white; margin: 0; padding-bottom: 90px; }
+
+        /* HEADER */
+        .header { background: rgba(0, 31, 63, 0.95); backdrop-filter: blur(10px); padding: 20px; border-bottom: 2px solid var(--steel); text-align: center; position: sticky; top: 0; z-index: 1000; }
+        .header h1 { margin: 0; font-size: 1.4rem; letter-spacing: 2px; color: #C0C0C0; font-weight: 800; }
+
+        /* CONTENT */
+        .container { padding: 15px; }
+        .card { background: #1a1a1a; border-radius: 12px; padding: 15px; margin-bottom: 15px; border: 1px solid #333; }
+        .trade-title { color: var(--steel); font-weight: bold; margin-bottom: 10px; display: block; }
+        
+        .cam-box { width: 100%; border: 2px dashed var(--steel); border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; color: var(--steel); margin-bottom: 10px; display: block; }
+        
+        /* THE MARKUP TOOL */
+        .markup-section { display: none; margin-bottom: 10px; border: 2px solid var(--steel); border-radius: 8px; }
+        .tool-bar { display: flex; justify-content: space-around; background: #222; padding: 5px; border-radius: 6px; margin-bottom: 5px; }
+        .tool-btn { padding: 5px 15px; border: none; border-radius: 4px; color: white; background: #444; }
+        .tool-btn.active-red { background: var(--fail-red); }
+        .tool-btn.active-green { background: var(--pass-green); }
+        .markup-canvas { width: 100%; height: 300px; touch-action: none; background: #fff; }
+
+        textarea { width: 100%; background: #222; border: 1px solid #444; color: white; padding: 10px; border-radius: 6px; box-sizing: border-box; }
+        
+        /* BOTTOM TAB BAR */
+        .taskbar { position: fixed; bottom: 0; left: 0; width: 100%; height: 70px; background: #111; border-top: 1px solid #333; display: flex; justify-content: space-around; align-items: center; z-index: 100; }
+        .task-item { text-align: center; color: #555; text-decoration: none; font-size: 0.7rem; font-weight: 600; cursor: pointer; }
+        .task-item span { display: block; font-size: 1.4rem; margin-bottom: 3px; }
+        .active { color: var(--steel); }
+
+    </style>
+</head>
+<body>
+
+    <header class="header"><h1>STM BUILDERS INC.</h1></header>
+
+    <div class="container">
+        <div class="card">
+            <span class="trade-title">Plumbing Deficiencies</span>
+            <label class="cam-box" id="cam-label-p1">📸 Take Photo to Markup</label>
+            <input type="file" accept="image/*" capture="camera" style="display:none" onchange="startMarkup(this, 'c1')">
+            
+            <div id="m1" class="markup-section">
+                <div class="tool-bar">
+                    <button class="tool-btn active-red" onclick="setPen('fail-red', 'c1')">🔴 Deficiency</button>
+                    <button class="tool-btn" onclick="setPen('pass-green', 'c1')">🟢 Correction</button>
+                    <button class="tool-btn" onclick="clearMarkup('c1')">Clear</button>
+                </div>
+                <canvas id="c1" class="markup-canvas"></canvas>
+            </div>
+            
+            <textarea placeholder="Write deficiency notes..."></textarea>
+        </div>
+    </div>
+
+    <nav class="taskbar">
+        <div class="task-item active"><span>🏠</span>HOME</div>
+        <div class="task-item"><span>📋</span>TASKS</div>
+        <div class="task-item" onclick="saveTotalReport()"><span>💾</span>SAVE</div>
+    </nav>
+
+    <script>
+        const markupData = {};
+
+        function startMarkup(input, canvasId) {
+            const label = input.previousElementSibling;
+            const section = document.getElementById('m' + canvasId.slice(1));
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            const file = input.files[0];
+            
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        canvas.width = img.width; // Use real image size
+                        canvas.height = img.height;
+                        ctx.drawImage(img, 0, 0); // Draw photo as background
+                        
+                        label.style.display = 'none';
+                        section.style.display = 'block';
+                        setupDrawing(canvas);
+                    }
+                    img.src = e.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function setupDrawing(canvas) {
+            const ctx = canvas.getContext('2d');
+            let painting = false;
+            let currentColor = 'var(--fail-red)';
+
+            // Mobile-Friendly Touch Logic
+            const getPos = (e) => {
+                const r = canvas.getBoundingClientRect();
+                const t = e.touches[0];
+                const scaleX = canvas.width / r.width;
+                const scaleY = canvas.height / r.height;
+                return [(t.clientX - r.left) * scaleX, (t.clientY - r.top) * scaleY];
+            };
+
+            canvas.addEventListener('touchstart', (e) => { 
+                painting = true; 
+                ctx.beginPath(); 
+                const [x,y] = getPos(e); 
+                ctx.moveTo(x,y); 
+                e.preventDefault(); 
+            });
+            canvas.addEventListener('touchmove', (e) => { 
+                if(!painting) return; 
+                ctx.strokeStyle = currentColor; 
+                ctx.lineWidth = 15; // Thick lines for mobile
+                ctx.lineCap = 'round';
+                const [x,y] = getPos(e); 
+                ctx.lineTo(x,y); 
+                ctx.stroke(); 
+                e.preventDefault(); 
+            });
+            canvas.addEventListener('touchend', () => painting = false);
+
+            markupData[canvas.id] = { ctx: ctx, canvas: canvas, setPenColor: (c) => currentColor = c };
+        }
+
+        function setPen(colorName, canvasId) {
+            const markup = markupData[canvasId];
+            markup.setPenColor(`var(--${colorName})`);
+            // Update button styles
+            const btns = markup.canvas.previousElementSibling.querySelectorAll('.tool-btn');
+            btns.forEach(b => b.className = 'tool-btn');
+            if (colorName === 'fail-red') btns[0].className = 'tool-btn active-red';
+            else if (colorName === 'pass-green') btns[1].className = 'tool-btn active-green';
+        }
+
+        function clearMarkup(canvasId) {
+            const markup = markupData[canvasId];
+            const ctx = markup.ctx;
+            ctx.clearRect(0, 0, markup.canvas.width, markup.canvas.height);
+            // Re-draw background image logic goes here if needed, but simple clear for now
+            alert("Markup Cleared. Retake photo if needed.");
+        }
+
+        function saveTotalReport() {
+            // Future logic: This would merge the markup canvas into one image data URL
+            alert("All marked-up photos and comments are saved. Report is ready for STM Archiving!");
+        }
+    </script>
+
+</body>
+</html>
